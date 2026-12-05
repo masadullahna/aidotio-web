@@ -1,13 +1,29 @@
+import type { FC } from "react";
 import type { Route } from "./+types/home";
-import { Welcome } from "../welcome/welcome";
+import ThemeProvider from "../context/ThemeProvider";
+import AuthProvider from "../context/AuthProvider";
+import Dashboard from "../components/Dashboard";
 
+/** Page title and description. */
 export function meta({}: Route.MetaArgs) {
   return [
-    { title: "New React Router App" },
-    { name: "description", content: "Welcome to React Router!" },
+    { title: "AIdotIO | RAG Assistant" },
+    {
+      name: "description",
+      content: "RAG Assistant grounded in verified documents",
+    },
   ];
 }
 
-export default function Home() {
-  return <Welcome />;
-}
+/** Home route: wraps the dashboard in the theme and auth providers. */
+const Home: FC = () => {
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <Dashboard />
+      </AuthProvider>
+    </ThemeProvider>
+  );
+};
+
+export default Home;
