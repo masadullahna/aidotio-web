@@ -1,87 +1,17 @@
-# Welcome to React Router!
+RAG Document Assistant for Technical Docs
+Many companies want a chatbot that can answer questions from internal documents such as API references, architecture notes, and policy wikis. Under the hood, this usually means retrieval augmented generation, where the model pulls relevant passages before answering. Being able to design even a small RAG system shows that you understand how to structure knowledge, ground model outputs in real text, and avoid confident nonsense, which is a strong portfolio signal for modern AI roles.
 
-A modern, production-ready template for building full-stack React applications using React Router.
-
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/remix-run/react-router-templates/tree/main/default)
-
-## Features
-
-- 🚀 Server-side rendering
-- ⚡️ Hot Module Replacement (HMR)
-- 📦 Asset bundling and optimization
-- 🔄 Data loading and mutations
-- 🔒 TypeScript by default
-- 🎉 TailwindCSS for styling
-- 📖 [React Router docs](https://reactrouter.com/)
-
-## Getting Started
-
-### Installation
-
-Install the dependencies:
-
-```bash
-npm install
-```
-
-### Development
-
-Start the development server with HMR:
-
-```bash
-npm run dev
-```
-
-Your application will be available at `http://localhost:5173`.
-
-## Building for Production
-
-Create a production build:
-
-```bash
-npm run build
-```
-
-## Deployment
-
-### Docker Deployment
-
-To build and run using Docker:
-
-```bash
-docker build -t my-app .
-
-# Run the container
-docker run -p 3000:3000 my-app
-```
-
-The containerized application can be deployed to any platform that supports Docker, including:
-
-- AWS ECS
-- Google Cloud Run
-- Azure Container Apps
-- Digital Ocean App Platform
-- Fly.io
-- Railway
-
-### DIY Deployment
-
-If you're familiar with deploying Node applications, the built-in app server is production-ready.
-
-Make sure to deploy the output of `npm run build`
-
-```
-├── package.json
-├── package-lock.json (or pnpm-lock.yaml, or bun.lockb)
-├── build/
-│   ├── client/    # Static assets
-│   └── server/    # Server-side code
-```
-
-## Styling
-
-This template comes with [Tailwind CSS](https://tailwindcss.com/) already configured for a simple default starting experience. You can use whatever CSS framework you prefer.
-
----
-
-Built with ❤️ using React Router.
+Best for: Advanced learners comfortable with Python and basic deep learning concepts
+Typical Build Time: 3-4 weeks
+Objective: Design and implement a RAG-based assistant that answers questions from a set of technical documents, cites its sources, and refuses gracefully when evidence is missing
+Tools Required: Python, an LLM (through an API or local model), a vector database, an orchestration library such as LangChain or LlamaIndex, Streamlit, or a simple web UI
+Dataset Link: Start with public documentation, for example, the scikit learn User Guide
+What You Will Learn: Chunking strategies, embedding-based retrieval, prompt design, groundedness checks, and safe behavior when context is missing or hostile prompts appear
+Step-by-step work process:
+Download or mirror a small, focused documentation set, such as one library
+Chunk docs into sections and store them with embeddings in a vector store
+Implement retrieval that returns the top k relevant chunks per query
+Build a prompt template that feeds a question plus chunks to the LLM
+Enforce citations and explicit refusals when context is weak
+Create a test set of questions and manually score the quality of answers
+Build a simple chat UI that shows both the answer and cited passages
