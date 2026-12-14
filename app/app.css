@@ -5,35 +5,100 @@
 @theme {
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
   --font-sans: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Brand palette: accent 10% (same in both themes), paper/ink swap 60/30 between light and dark */
+  --color-accent: #ff2e8a;
+  --color-paper: #dde6da;
+  --color-ink: #12302a;
+
+  /* Pure white/black become paper/ink */
+  --color-white: var(--color-paper);
+  --color-black: var(--color-ink);
+
+  /* Neutral scale = blend of paper (50) to ink (950), so existing gray-* classes follow the palette */
+  --color-gray-50: color-mix(in oklab, var(--color-ink) 4%, var(--color-paper));
+  --color-gray-100: color-mix(in oklab, var(--color-ink) 8%, var(--color-paper));
+  --color-gray-200: color-mix(in oklab, var(--color-ink) 16%, var(--color-paper));
+  --color-gray-300: color-mix(in oklab, var(--color-ink) 28%, var(--color-paper));
+  --color-gray-400: color-mix(in oklab, var(--color-ink) 42%, var(--color-paper));
+  --color-gray-500: color-mix(in oklab, var(--color-ink) 55%, var(--color-paper));
+  --color-gray-600: color-mix(in oklab, var(--color-ink) 68%, var(--color-paper));
+  --color-gray-700: color-mix(in oklab, var(--color-ink) 78%, var(--color-paper));
+  --color-gray-800: color-mix(in oklab, var(--color-ink) 88%, var(--color-paper));
+  --color-gray-900: color-mix(in oklab, var(--color-ink) 95%, var(--color-paper));
+  --color-gray-950: var(--color-ink);
+
+  /* Indigo (old brand color) now maps to accent */
+  --color-indigo-50: color-mix(in oklab, var(--color-accent) 8%, var(--color-paper));
+  --color-indigo-100: color-mix(in oklab, var(--color-accent) 16%, var(--color-paper));
+  --color-indigo-200: color-mix(in oklab, var(--color-accent) 30%, var(--color-paper));
+  --color-indigo-300: color-mix(in oklab, var(--color-accent) 50%, var(--color-paper));
+  --color-indigo-400: color-mix(in oklab, var(--color-accent) 80%, var(--color-paper));
+  --color-indigo-500: var(--color-accent);
+  --color-indigo-600: var(--color-accent);
+  --color-indigo-700: color-mix(in oklab, var(--color-accent) 85%, var(--color-ink));
+  --color-indigo-800: color-mix(in oklab, var(--color-accent) 70%, var(--color-ink));
+  --color-indigo-900: color-mix(in oklab, var(--color-accent) 55%, var(--color-ink));
+  --color-indigo-950: color-mix(in oklab, var(--color-accent) 30%, var(--color-ink));
 }
 
 /* Base resets & theme styles */
 html,
 body {
-  @apply bg-white dark:bg-gray-950 text-gray-900 dark:text-gray-100 antialiased font-mono;
+  @apply bg-paper dark:bg-ink text-ink dark:text-paper antialiased font-mono;
   font-family: "JetBrains Mono", ui-monospace, monospace;
 }
 
-/* Custom Reusable Component Utilities */
-@utility btn-primary {
-  @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition shadow-sm disabled:opacity-50 cursor-pointer;
+/* Disable text selection app-wide; form fields stay selectable so users can edit them */
+html,
+body {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
-@utility btn-secondary {
-  @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full border border-gray-300 dark:border-gray-700 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition disabled:opacity-50 cursor-pointer;
+/* Themed scrollbars: thin, rounded thumb on a transparent track; paper-on-ink in dark, ink-on-paper in light */
+:root {
+  --scrollbar-thumb: color-mix(in oklab, var(--color-ink) 32%, var(--color-paper));
+  --scrollbar-thumb-hover: var(--color-accent);
 }
 
-@utility input-field {
-  @apply w-full px-3.5 py-2 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition;
+.dark {
+  --scrollbar-thumb: color-mix(in oklab, var(--color-paper) 30%, var(--color-ink));
 }
 
-@utility status-pill {
-  @apply flex items-center gap-2 px-3 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-700 dark:text-gray-300;
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
 }
 
-@utility card-base {
-  @apply rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xs;
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
 }
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* Buttons, cards, inputs and labels live in app/components/ui/ */
 
 /* Syntax highlighting tokens (highlight.js classes), themed for light and dark */
 .hljs { background: transparent; color: #24292f; }
@@ -52,3 +117,26 @@ body {
 .dark .hljs-title, .dark .hljs-section, .dark .hljs-name { color: #d2a8ff; }
 .dark .hljs-variable, .dark .hljs-template-variable, .dark .hljs-type { color: #ffa657; }
 .dark .hljs-deletion { color: #ffa198; }
+
+/* Shimmer placeholder shown while content loads */
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+
+@utility skeleton {
+  @apply relative overflow-hidden rounded-lg bg-gray-200 dark:bg-gray-800;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-paper) 60%, transparent), transparent);
+    animation: shimmer 1.4s infinite;
+  }
+  :where(.dark) & {
+    &::after { background-image: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-paper) 12%, transparent), transparent); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &::after { animation: none; }
+  }
+}
