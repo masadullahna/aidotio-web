@@ -4,6 +4,8 @@ import { AuthContext } from "./AuthContext";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api/v1";
 const TOKEN_KEY = "aidotio_auth_token";
+const RESTORE_ATTEMPTS = 3;
+const RESTORE_TIMEOUT_MS = 15_000;
 
 interface AuthProviderProps {
   children: ReactNode;
@@ -24,26 +26,42 @@ const AuthProvider: FC<AuthProviderProps> = ({ children }) => {
         return;
       }
 
-      try {
-        const res = await fetch(`${API_BASE}/auth/me`, {
-          headers: { Authorization: `Bearer ${savedToken}` },
-        });
+      // Only a 401/403 proves the token is bad. A 5xx or a network error usually means the
+      // server or database is still waking up, so retry and keep the token for the next load.
+      for (let attempt = 0; attempt < RESTORE_ATTEMPTS; attempt++) {
+        if (cancelled) return;
+        try {
+          const res = await fetch(`${API_BASE}/auth/me`, {
+            headers: { Authorization: `Bearer ${savedToken}` },
+            signal: AbortSignal.timeout(RESTORE_TIMEOUT_MS),
+          });
 
-        if (res.ok) {
-          const userData = await res.json();
-          setUser(userData);
-          setToken(savedToken);
-        } else {
-          localStorage.removeItem(TOKEN_KEY);
+          if (res.ok) {
+            const userData = await res.json();
+            if (cancelled) return;
+            setUser(userData);
+            setToken(savedToken);
+            break;
+          }
+          if (res.status === 401 || res.status === 403) {
+            localStorage.removeItem(TOKEN_KEY);
+            break;
+          }
+        } catch {
+          // Network error or timeout: treated like a 5xx and retried.
         }
-      } catch {
-        localStorage.removeItem(TOKEN_KEY);
-      } finally {
-        setIsLoading(false);
+        if (attempt < RESTORE_ATTEMPTS - 1) {
+          await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+        }
       }
+      if (!cancelled) setIsLoading(false);
     }
 
+    let cancelled = false;
     loadUser();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   /** Signs in with a username or email, stores the token and sets the user. */

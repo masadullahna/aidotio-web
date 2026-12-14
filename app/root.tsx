@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   isRouteErrorResponse,
   Links,
@@ -12,6 +14,7 @@ import "./app.css";
 
 /** Preconnects to Google Fonts and loads the app font. */
 export const links: Route.LinksFunction = () => [
+  { rel: "icon", type: "image/svg+xml", href: "/logo-mark.svg" },
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
   {
     rel: "preconnect",
@@ -37,7 +40,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               (function() {
                 try {
                   var saved = localStorage.getItem('aidotio_theme');
-                  var isDark = saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches);
+                  var isDark = saved === 'dark' || ((saved !== 'light') && window.matchMedia('(prefers-color-scheme: dark)').matches);
                   if (isDark) {
                     document.documentElement.classList.add('dark');
                   } else {
@@ -62,7 +65,18 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 /** Root component that renders the matched route. */
 export default function App() {
-  return <Outlet />;
+  // One client per browser tab (and per server request), so cached data never leaks between users.
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false } },
+      }),
+  );
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Outlet />
+    </QueryClientProvider>
+  );
 }
 
 /** Shows a readable error for route and render failures. */
