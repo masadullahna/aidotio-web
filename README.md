@@ -3,10 +3,13 @@
 Web client for the RAG Document Assistant, built with **React 19**, **React Router**, **Vite** and **Tailwind CSS v4**. Ask questions about technical documents and get streamed answers with citations. It talks to [`aidotio-api`](https://github.com/masadullahna/aidotio-api).
 
 ## Features
+- Projects: a dashboard with the user's projects, a page to create one, and a project page with its documents (upload, re-index, delete) and its saved chats. Chats answer only from that project's documents.
 - Real-time streaming answers (SSE) with a citation drawer showing the retrieved passages.
 - Markdown rendering with syntax-highlighted code blocks and a copy button.
-- Sign in / sign up, saved chat sessions in the sidebar, and a "New Chat" button.
-- Profile modal and document upload modal (`.md`, `.txt`).
+- Sign in / sign up, a profile page, and a chat sidebar with search, a "New Chat" button and "Load more" paging.
+- Server data (projects, documents, chats, sessions) is fetched and cached with React Query, so going back to a page shows it at once.
+- Shimmer skeletons and a "server is waking up" hint while the server or database starts, and sign-in restore that retries before giving up.
+- Document types accepted: md, txt, pdf, docx, pptx, xlsx, csv, json, yaml, html.
 - Light, dark and system themes, with no flash on load.
 
 ## Configuration
@@ -33,13 +36,49 @@ Open http://localhost:5173.
 | `npm run typecheck` | Generate route types and run `tsc` |
 
 ## Docker
+The web app is deployed on Vercel; this image is an alternative. `VITE_API_BASE_URL` is read at build time, so rebuild after changing it.
 ```bash
 docker build -t aidotio-web .
 docker run -p 3000:3000 aidotio-web
 ```
 
+## Screenshots
+A full run with a 463-page PDF (*Eloquent JavaScript*): sign up, create a project, upload, ask, open the sources.
+
+| Landing | Projects |
+| --- | --- |
+| ![Landing](docs/screenshots/01-landing.png) | ![Projects](docs/screenshots/09-projects-list.png) |
+| **Document uploaded** | **All documents (search, re-index, delete)** |
+| ![Uploaded](docs/screenshots/12-uploaded.png) | ![Documents](docs/screenshots/13-documents-page.png) |
+| **Streamed answer** | **Sources under the answer** |
+| ![Answer](docs/screenshots/18-answer.png) | ![Sources](docs/screenshots/19-sources-open.png) |
+
+![Citation drawer](docs/screenshots/20-citation-drawer.png)
+
 ## Project Layout
-- `app/components/` — one component per file (`Dashboard`, `ChatMessage`, `CitationDrawer`, modals, ...)
-- `app/context/` — auth and theme providers
-- `app/routes/` — route entry points
-- `app/app.css` — Tailwind v4 theme and shared utilities
+```
+aidotio-web/
+├── app/
+│   ├── components/
+│   │   ├── ui/                 button, card, input, label, search-input (small building blocks)
+│   │   ├── Dashboard.tsx       the chat screen
+│   │   ├── Sidebar.tsx         chat history, search, "New Chat", "Load more"
+│   │   ├── ChatMessage.tsx     one bubble (markdown, sources, shimmer while waiting)
+│   │   ├── CitationDrawer.tsx  retrieved passages
+│   │   ├── ProjectsView.tsx    project grid/list with search
+│   │   ├── DocumentRow.tsx, UploadButton.tsx
+│   │   ├── Header.tsx, Footer.tsx, ThemeMenu.tsx, Skeleton.tsx
+│   │   └── AuthForm.tsx, ProfileForm.tsx, CodeBlock.tsx, MarkdownContent.tsx
+│   ├── context/                auth and theme providers
+│   ├── lib/                    projects.ts (API calls), use-documents.ts, utils.ts
+│   ├── routes/                 landing, sign-in, sign-up, dashboard, profile,
+│   │                           project, project-documents, project-chat, new-project
+│   ├── types/                  shared TypeScript types
+│   ├── app.css                 Tailwind v4 theme
+│   ├── routes.ts, root.tsx
+├── docs/screenshots/           pictures used in this README
+├── public/                     logos
+├── Dockerfile, .dockerignore, .env.example
+└── react-router.config.ts, vite.config.ts
+```
+- Routes: `/`, `/sign-in`, `/sign-up`, `/dashboard`, `/profile`, `/projects/new`, `/projects/:id`, `/projects/:id/documents`, `/projects/:id/chat`
