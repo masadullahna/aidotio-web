@@ -1,24 +1,35 @@
-import type { FC } from "react";
+import { useState, type FC } from "react";
 import type { Message, RetrievedPassage } from "../types/chat";
 import MarkdownContent from "./MarkdownContent";
+import { Skeleton } from "./Skeleton";
+import { ChevronDown, Paperclip } from "lucide-react";
 
 interface ChatMessageProps {
   message: Message;
+  /** The answer has not started arriving: show shimmer lines inside the bubble instead of an empty one. */
+  waiting?: boolean;
   onViewPassages?: (passages: RetrievedPassage[]) => void;
 }
 
+/**
+ * Removes inline "[Source: file, Section: x]" tags from an answer (the sources are shown in their own panel below it).
+ * Also drops a tag that is still arriving while the answer streams, so a half-written "[Sour" never flashes.
+ */
+const stripSourceTags = (text: string) => {
+  if (!text.includes("[S")) return text; // nothing to remove: leave the text (and any code in it) untouched
+  return text
+    .replace(/[ \t]*\[Source:[^\]]*\]/g, "")
+    .replace(/[ \t]*\[(?:Source:?[^\]]*|S|So|Sou|Sour|Sourc)$/, "")
+    .replace(/[ \t]+([.,;:!?])/g, "$1");
+};
+
 /** One chat bubble. Assistant replies render as markdown with citation badges; user messages stay plain text. */
-const ChatMessage: FC<ChatMessageProps> = ({ message, onViewPassages }) => {
+const ChatMessage: FC<ChatMessageProps> = ({ message, waiting = false, onViewPassages }) => {
   const isUser = message.sender === "user";
+  const [sourcesOpen, setSourcesOpen] = useState(false);
 
   return (
     <div className={`flex gap-3.5 ${isUser ? "justify-end" : "justify-start"}`}>
-      {!isUser && (
-        <div className="w-8 h-8 rounded-lg bg-indigo-600 shrink-0 flex items-center justify-center text-white text-xs font-bold mt-1 shadow-xs">
-          AI
-        </div>
-      )}
-
       <div
         className={`max-w-[75%] rounded-2xl p-4 text-sm leading-relaxed ${
           isUser
@@ -28,45 +39,78 @@ const ChatMessage: FC<ChatMessageProps> = ({ message, onViewPassages }) => {
       >
         {isUser ? (
           <p className="whitespace-pre-wrap">{message.text}</p>
+        ) : waiting ? (
+          <div role="status" aria-label="Generating answer" className="space-y-2 w-64 max-w-full py-1">
+            <Skeleton className="h-3.5 w-full" />
+            <Skeleton className="h-3.5 w-5/6" />
+            <Skeleton className="h-3.5 w-2/3" />
+          </div>
         ) : (
-          <MarkdownContent text={message.text} />
+          <MarkdownContent text={stripSourceTags(message.text)} />
         )}
 
         {!isUser && message.citations && message.citations.length > 0 && (
-          <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-semibold text-gray-500 dark:text-gray-400">
-              Citations:
-            </span>
-            {message.citations.map((cite, i) => (
-              <span
-                key={i}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800"
-              >
-                <svg
-                  className="w-3 h-3 text-indigo-500"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"
-                  />
-                </svg>
-                <span>{cite}</span>
+          <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-800">
+            <button
+              onClick={() => setSourcesOpen((o) => !o)}
+              aria-expanded={sourcesOpen}
+              className="w-full flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 cursor-pointer"
+            >
+              <span>Sources</span>
+              <span className="min-w-5 h-5 px-1.5 rounded-full bg-accent text-ink font-bold flex items-center justify-center">
+                {message.citations.length}
               </span>
-            ))}
+              <ChevronDown className={`w-4 h-4 ml-auto transition ${sourcesOpen ? "rotate-180" : ""}`} />
+            </button>
 
-            {message.passages && message.passages.length > 0 && onViewPassages && (
-              <button
-                onClick={() => onViewPassages(message.passages!)}
-                className="ml-auto text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer inline-flex items-center gap-1"
-              >
-                <span>Inspect Passages</span>
-                <span aria-hidden="true">&rarr;</span>
-              </button>
+            {sourcesOpen && (
+              <ol className="mt-2 space-y-1.5">
+                {message.citations.map((cite, i) => {
+                  const parsed = cite.match(/^Source:\s*(.+?),\s*Section:\s*(.+)$/);
+                  const matching = (message.passages ?? []).filter(
+                    (p) => parsed && p.metadata.source === parsed[1] && p.metadata.section === parsed[2],
+                  );
+                  // Open the passages behind this citation; fall back to all of them if none match exactly.
+                  const passages = matching.length > 0 ? matching : (message.passages ?? []);
+                  const clickable = !!onViewPassages && passages.length > 0;
+                  const body = (
+                    <>
+                      <span className="shrink-0 w-5 h-5 rounded-full bg-accent text-ink font-bold flex items-center justify-center">
+                        {i + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 text-left">
+                        <span className="flex items-center gap-1.5 font-semibold text-gray-900 dark:text-gray-100 break-all">
+                          <Paperclip className="w-3 h-3 shrink-0 text-accent" />
+                          {parsed ? parsed[1] : cite}
+                        </span>
+                        {parsed && (
+                          <span className="block mt-0.5 text-gray-500 dark:text-gray-400 break-words">
+                            Section: {parsed[2]}
+                          </span>
+                        )}
+                      </span>
+                      {clickable && <span aria-hidden="true" className="text-accent">&rarr;</span>}
+                    </>
+                  );
+                  const rowClass =
+                    "w-full flex items-start gap-2.5 rounded-lg px-2.5 py-2 text-[11px] bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700";
+                  return (
+                    <li key={i}>
+                      {clickable ? (
+                        <button
+                          onClick={() => onViewPassages!(passages)}
+                          title="Open this source on the right"
+                          className={`${rowClass} hover:border-accent cursor-pointer transition`}
+                        >
+                          {body}
+                        </button>
+                      ) : (
+                        <div className={rowClass}>{body}</div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
             )}
           </div>
         )}

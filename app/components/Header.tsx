@@ -1,174 +1,110 @@
-import type { FC } from "react";
-import type { SystemHealth } from "../types/chat";
+import type { FC, ReactNode } from "react";
+import { Link, useLocation } from "react-router";
 import { useAuth } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
+import ThemeMenu from "./ThemeMenu";
+import { LayoutDashboard, LogOut } from "lucide-react";
+import { Button, buttonVariants } from "./ui/button";
+import { cn } from "../lib/utils";
 
 interface HeaderProps {
-  health: SystemHealth;
-  isIndexing: boolean;
-  isSidebarOpen: boolean;
-  onToggleSidebar: () => void;
-  onReindex: () => void;
-  onOpenUpload: () => void;
-  onOpenProfile: () => void;
-  onOpenAuth: () => void;
+  /** Rendered before the logo, e.g. the sidebar toggle. */
+  leading?: ReactNode;
+  /** Fills the free space after the logo, e.g. a search bar. Wraps to its own row on small screens. */
+  search?: ReactNode;
+  /** Page-specific actions rendered before the theme menu and account area. */
+  children?: ReactNode;
+  /** No max width: the content spans the whole bar. Use on screens with a sidebar. Default false (max-w-7xl, centered). */
+  fluid?: boolean;
+  /** Show the logo. Default true. */
+  logo?: boolean;
+  /** Show the theme menu. Default true. */
+  theme?: boolean;
+  /** Show the sign-in / sign-up buttons or the account area. Default true. */
+  account?: boolean;
 }
 
-/** Top bar with theme switcher, upload and re-index actions, health pills and the sign-in or account button. */
-const Header: FC<HeaderProps> = ({
-  health,
-  isIndexing,
-  isSidebarOpen,
-  onToggleSidebar,
-  onReindex,
-  onOpenUpload,
-  onOpenProfile,
-  onOpenAuth,
-}) => {
+/**
+ * The one top bar for every page. The bar spans the full width; its content is limited to max-w-7xl
+ * (1280px) and centered, unless `fluid` is set (screens with a sidebar). Every part is optional: leading, logo, search, actions, theme menu and account.
+ */
+const Header: FC<HeaderProps> = ({ leading, search, children, fluid = false, logo = true, theme = true, account = true }) => {
   const { user, signOut } = useAuth();
-  const { theme, setTheme } = useTheme();
+  const { pathname } = useLocation();
+
+  const avatar = (
+    <>
+      <div className="size-9 md:size-10 shrink-0 rounded-full bg-accent flex items-center justify-center text-ink text-xs font-bold uppercase shadow-xs">
+        {user?.username.slice(0, 2)}
+      </div>
+      <div className="hidden lg:block text-left">
+        <p className="text-xs font-semibold text-gray-800 dark:text-gray-200 leading-none">
+          {user?.username}
+        </p>
+        <p className="text-[10px] text-gray-400 leading-none mt-0.5">{user?.email}</p>
+      </div>
+    </>
+  );
 
   return (
-    <header className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-6 py-4 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-20">
-      <div className="flex items-center gap-3">
-        <button
-          onClick={onToggleSidebar}
-          aria-label={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-          title={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
-          className="p-2 rounded-lg text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition cursor-pointer"
-        >
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-          </svg>
-        </button>
-        <div>
-          <h1 className="font-semibold text-gray-900 dark:text-gray-100 text-lg leading-tight">
-            AIdotIO RAG Assistant
-          </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Grounded RAG with strict citations & hallucination safeguards
-          </p>
+    <header className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 px-4 sm:px-6 py-3 sm:py-4 sticky top-0 z-20">
+      <div className={`flex flex-wrap items-center justify-between gap-2 sm:gap-4 ${fluid ? "" : "max-w-7xl mx-auto"}`}>
+      {(leading || logo) && (
+        <div className="flex items-center gap-3 shrink-0">
+          {leading}
+          {logo && (
+            <Link to="/" aria-label="AIdotIO home" className="flex items-center">
+              <img src="/logo-mark.svg" alt="AIdotIO" className="h-8 w-auto md:hidden" />
+              <img src="/logo-full.svg" alt="AIdotIO" className="hidden h-8 w-auto not-dark:md:block" />
+              <img src="/logo-full-dark.svg" alt="AIdotIO" className="hidden h-8 w-auto dark:md:block" />
+            </Link>
+          )}
         </div>
-      </div>
+      )}
 
-      <div className="flex items-center gap-3">
-        <div
-          role="group"
-          aria-label="Theme selection"
-          className="inline-flex items-center p-1 rounded-full bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-medium"
-        >
-          {(["system", "light", "dark"] as const).map((option) => {
-            const active = theme === option;
-            return (
-              <button
-                key={option}
-                onClick={() => setTheme(option)}
-                className={`px-3.5 py-1.5 rounded-full capitalize transition cursor-pointer ${active
-                    ? "bg-white dark:bg-gray-900 text-indigo-600 dark:text-indigo-400 shadow-xs font-semibold"
-                    : "text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200"
-                  }`}
-              >
-                {option}
-              </button>
-            );
-          })}
-        </div>
+      {search && <div className="order-last w-full md:order-none md:w-auto md:flex-1 min-w-0">{search}</div>}
 
-        <button
-          onClick={onOpenUpload}
-          className="btn-secondary"
-        >
-          <svg
-            className="w-3.5 h-3.5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-            />
-          </svg>
-          <span>Upload</span>
-        </button>
+      <div className="flex items-center gap-2 sm:gap-3 ml-auto">
+        {children}
 
-        <button
-          onClick={onReindex}
-          disabled={isIndexing}
-          className="btn-secondary"
-        >
-          <svg
-            className={`w-3.5 h-3.5 ${isIndexing ? "animate-spin" : ""}`}
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-            />
-          </svg>
-          <span>{isIndexing ? "Indexing..." : "Re-index"}</span>
-        </button>
+        {theme && <ThemeMenu />}
 
-        {user ? (
-          <div className="flex items-center gap-3 pl-2 border-l border-gray-200 dark:border-gray-800">
-            <button
-              onClick={onOpenProfile}
+        {!account ? null : user ? (
+          <div className="flex items-center gap-2 sm:gap-3 sm:pl-2 sm:border-l border-gray-200 dark:border-gray-800">
+            {pathname !== "/dashboard" && (
+              <Link to="/dashboard" aria-label="Go to Dashboard" title="Go to Dashboard" className={cn(buttonVariants({ size: "sm" }), "max-md:size-9 max-md:px-0")}>
+                <LayoutDashboard className="w-4 h-4 md:hidden" />
+                <span className="hidden md:inline">Go to Dashboard</span>
+              </Link>
+            )}
+            <Link
+              to="/profile"
               title="Edit Profile"
-              className="flex items-center gap-2.5 text-left hover:opacity-80 transition cursor-pointer"
+              className="flex items-center gap-2.5 text-left hover:opacity-80 transition"
             >
-              <div className="w-8 h-8 rounded-full bg-linear-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-white text-xs font-bold uppercase shadow-xs">
-                {user.username.slice(0, 2)}
-              </div>
-              <div className="hidden sm:block text-left">
-                <p className="text-xs font-semibold text-gray-800 dark:text-gray-200 leading-none">
-                  {user.username}
-                </p>
-                <p className="text-[10px] text-gray-400 leading-none mt-0.5">
-                  {user.email}
-                </p>
-              </div>
-            </button>
-            <button
+              {avatar}
+            </Link>
+            <Button
+              variant="ghost"
+              size="icon"
               onClick={signOut}
               title="Sign Out"
               aria-label="Sign out"
-              className="p-1.5 text-gray-400 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
+              className="hover:text-rose-600 dark:hover:text-rose-400"
             >
-              <svg
-                className="w-4 h-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={2}
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
-                />
-              </svg>
-            </button>
+              <LogOut className="w-4 h-4" />
+            </Button>
           </div>
         ) : (
-          <button
-            onClick={onOpenAuth}
-            className="btn-primary"
-          >
-            Sign In / Sign Up
-          </button>
+          <div className="flex items-center gap-2">
+            <Link to="/sign-in" className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "sm:min-w-24")}>
+              Sign In
+            </Link>
+            <Link to="/sign-up" className={cn(buttonVariants({ size: "sm" }), "sm:min-w-24")}>
+              Sign Up
+            </Link>
+          </div>
         )}
+      </div>
       </div>
     </header>
   );

@@ -1,73 +1,80 @@
-import type { FC } from "react";
+import { useState, type FC } from "react";
 import { motion } from "motion/react";
 import type { ChatSessionSummary } from "../types/chat";
+import { Skeleton } from "./Skeleton";
+import { Button } from "./ui/button";
+import { SearchInput } from "./ui/search-input";
+import { Plus } from "lucide-react";
 
 interface SidebarProps {
-  onSelectPrompt: (prompt: string) => void;
   onNewChat: () => void;
   sessions: ChatSessionSummary[];
+  loading?: boolean;
+  hasMore?: boolean;
+  loadingMore?: boolean;
+  onLoadMore?: () => void;
   currentSessionId: string | null;
   onSelectSession: (sessionId: string) => void;
-  indexedFiles: string[];
-  onDeleteDocument?: (filename: string) => void;
 }
 
-const SAMPLE_PROMPTS = [
-  "How do I create a basic controller in NestJS?",
-  "How does Dependency Injection work in NestJS?",
-  "How do I access the request object in a controller?",
-  "How to bake a chocolate cake? (Refusal test)",
-];
-
-/** Left panel with new chat, saved sessions, indexed documents and suggested prompts. */
+/** Left panel with new chat and saved sessions. */
 const Sidebar: FC<SidebarProps> = ({
-  onSelectPrompt,
   onNewChat,
   sessions,
+  loading = false,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
   currentSessionId,
   onSelectSession,
-  indexedFiles,
-  onDeleteDocument,
 }) => {
+  const [query, setQuery] = useState("");
+  const term = query.trim().toLowerCase();
+  const visible = term
+    ? sessions.filter((sess) => (sess.title || "Untitled Chat").toLowerCase().includes(term))
+    : sessions;
+
   return (
     <motion.aside
       initial={{ width: 0, opacity: 0, x: -24 }}
-      animate={{ width: 320, opacity: 1, x: 0 }}
+      animate={{ width: "min(20rem, 85vw)", opacity: 1, x: 0 }}
       exit={{ width: 0, opacity: 0, x: -24 }}
       transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
       className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 shrink-0 h-full overflow-hidden shadow-sm"
     >
-      <div className="w-80 p-5 flex flex-col gap-6 h-full overflow-y-auto">
-        <button
-          onClick={onNewChat}
-          className="w-full btn-primary"
-        >
-          <svg
-            className="w-4 h-4"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            strokeWidth={2}
-          >
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-          </svg>
-          <span>New Chat</span>
-        </button>
+      <div className="w-[min(20rem,85vw)] p-5 flex flex-col gap-6 h-full overflow-hidden">
+        <SearchInput value={query} onValueChange={setQuery} placeholder="Search chats" aria-label="Search chats" />
 
-        <div>
+        <Button onClick={onNewChat} className="w-full">
+          <Plus className="w-4 h-4" />
+          <span>New Chat</span>
+        </Button>
+
+        <div className="flex flex-col min-h-0 flex-1">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2 flex items-center justify-between">
             <span>Chat History</span>
             <span className="px-1.5 py-0.5 rounded text-[10px] bg-gray-200 dark:bg-gray-800 font-bold">
-              {sessions.length}
+              {term ? `${visible.length}/${sessions.length}` : sessions.length}
             </span>
           </h2>
-          {sessions.length === 0 ? (
+          {loading ? (
+            <div role="status" aria-label="Loading chats" className="space-y-1.5">
+              {Array.from({ length: 5 }, (_, i) => (
+                <div key={i} className="p-2 rounded-lg border border-gray-200 dark:border-gray-800 space-y-2">
+                  <Skeleton className="h-3 w-3/4" />
+                  <Skeleton className="h-2 w-1/4" />
+                </div>
+              ))}
+            </div>
+          ) : sessions.length === 0 ? (
             <p className="text-[11px] text-gray-400 italic py-2">
               No saved conversations yet.
             </p>
+          ) : visible.length === 0 ? (
+            <p className="text-[11px] text-gray-400 italic py-2">No chats match "{query.trim()}".</p>
           ) : (
-            <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-              {sessions.map((sess) => {
+            <div className="space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-1">
+              {visible.map((sess) => {
                 const isActive = sess.id === currentSessionId;
                 return (
                   <button
@@ -90,79 +97,19 @@ const Sidebar: FC<SidebarProps> = ({
                   </button>
                 );
               })}
+              {hasMore && !term && (
+                <button
+                  onClick={onLoadMore}
+                  disabled={loadingMore}
+                  className="w-full py-2 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline disabled:opacity-60 cursor-pointer"
+                >
+                  {loadingMore ? "Loading..." : "Load more"}
+                </button>
+              )}
             </div>
           )}
         </div>
 
-        <div>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
-            Indexed Documents
-          </h2>
-          <div className="space-y-2">
-            {indexedFiles.map((file) => (
-              <div
-                key={file}
-                className="flex items-center justify-between gap-2 p-2 card-base text-xs text-gray-800 dark:text-gray-200"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <svg
-                    className="w-3.5 h-3.5 text-indigo-500 shrink-0"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                    />
-                  </svg>
-                  <span className="truncate font-mono text-[11px]">{file}</span>
-                </div>
-                {onDeleteDocument && (
-                  <button
-                    onClick={() => onDeleteDocument(file)}
-                    title={`Delete ${file}`}
-                    aria-label={`Delete ${file}`}
-                    className="p-1 text-gray-400 hover:text-rose-500 transition cursor-pointer shrink-0"
-                  >
-                    <svg
-                      className="w-3.5 h-3.5"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                      strokeWidth={2}
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-                      />
-                    </svg>
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
-            Sample Prompts
-          </h2>
-          <div className="space-y-1.5">
-            {SAMPLE_PROMPTS.map((prompt) => (
-              <button
-                key={prompt}
-                onClick={() => onSelectPrompt(prompt)}
-                className="w-full text-left p-2 rounded-lg bg-white dark:bg-gray-900 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/40 border border-gray-200 dark:border-gray-800 hover:border-indigo-300 dark:hover:border-indigo-700 text-xs text-gray-700 dark:text-gray-300 transition cursor-pointer"
-              >
-                "{prompt}"
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
     </motion.aside>
   );

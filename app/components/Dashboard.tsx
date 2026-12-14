@@ -1,41 +1,31 @@
-import { useState, useEffect, useRef, useCallback, type FC } from "react";
+import { useState, useEffect, useRef, useMemo, type FC } from "react";
 import { AnimatePresence } from "motion/react";
+import { Link, useNavigate } from "react-router";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import type { Message, RetrievedPassage, SystemHealth, ChatSessionSummary } from "../types/chat";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import ChatMessage from "../components/ChatMessage";
 import ChatInput from "../components/ChatInput";
 import CitationDrawer from "../components/CitationDrawer";
-import AuthModal from "../components/AuthModal";
-import UploadModal from "../components/UploadModal";
-import ProfileModal from "../components/ProfileModal";
 import { useAuth } from "../context/AuthContext";
+import { ArrowLeft, Menu } from "lucide-react";
+import { Button, buttonVariants } from "./ui/button";
+import { cn } from "../lib/utils";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000/api/v1";
+// Sessions are loaded this many at a time (the API caps one request at 200).
+const PAGE_SIZE = 50;
 
 /** Main chat screen: owns messages, sessions, documents and health state, and streams answers over SSE. */
-const Dashboard: FC = () => {
-  const { user, token } = useAuth();
-  const [sessionId, setSessionId] = useState<string>(() => crypto.randomUUID());
-  const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      id: "1",
-      sender: "assistant",
-      text: "Hello! I am your AIdotIO RAG Assistant. Ask any question from your indexed documents with real-time streaming and exact source citations.",
-      timestamp: "Just now",
-    },
-  ]);
+const Dashboard: FC<{ projectId: string; initialSessionId?: string }> = ({ projectId, initialSessionId }) => {
+  const { token } = useAuth();
+  const [sessionId, setSessionId] = useState<string>(() => initialSessionId ?? crypto.randomUUID());
+  const [messages, setMessages] = useState<Message[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [isIndexing, setIsIndexing] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
-  const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [indexedFiles, setIndexedFiles] = useState<string[]>([
-    "nestjs_controllers.md",
-    "nestjs_providers.md",
-  ]);
+  const navigate = useNavigate();
+  const openAuth = () => navigate("/sign-in");
   const [selectedPassages, setSelectedPassages] = useState<RetrievedPassage[] | null>(null);
   const [health, setHealth] = useState<SystemHealth>({
     apiStatus: "checking",
@@ -43,49 +33,36 @@ const Dashboard: FC = () => {
   });
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  /** Loads the signed-in user's saved sessions for the sidebar. */
-  const loadSessions = useCallback(async () => {
-    if (!token) {
-      setSessions([]);
-      return;
-    }
-    try {
-      const res = await fetch(`${API_BASE}/chat/sessions`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setSessions(data);
-      }
-    } catch {
-      // Non-critical: the chat stays usable if this request fails.
-    }
-  }, [token]);
-
-  useEffect(() => {
-    loadSessions();
-  }, [loadSessions]);
-
-  const loadDocuments = useCallback(async () => {
-    if (!token) return;
-    try {
-      const res = await fetch(`${API_BASE}/chat/documents`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.documents)) {
-          setIndexedFiles(data.documents.map((d: any) => d.filename));
-        }
-      }
-    } catch {
-      // Non-critical: the chat stays usable if this request fails.
-    }
-  }, [token]);
-
-  useEffect(() => {
-    loadDocuments();
-  }, [loadDocuments]);
+  const queryClient = useQueryClient();
+  // The sidebar's chats, newest first, fetched a page at a time and cached per project.
+  const sessionsQuery = useInfiniteQuery({
+    queryKey: ["sessions", token, projectId],
+    queryFn: async ({ pageParam }): Promise<ChatSessionSummary[]> => {
+      const res = await fetch(
+        `${API_BASE}/chat/sessions?projectId=${projectId}&limit=${PAGE_SIZE}&offset=${pageParam}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      if (!res.ok) throw new Error("Failed to load chats.");
+      return res.json();
+    },
+    initialPageParam: 0,
+    getNextPageParam: (lastPage, allPages) =>
+      lastPage.length === PAGE_SIZE ? allPages.reduce((n, page) => n + page.length, 0) : undefined,
+    enabled: !!token,
+  });
+  const sessions = useMemo(() => {
+    // A chat created while paging shifts the offsets, so drop repeats.
+    const seen = new Set<string>();
+    return (sessionsQuery.data?.pages.flat() ?? []).filter((sess) => !seen.has(sess.id) && seen.add(sess.id));
+  }, [sessionsQuery.data]);
+  const sessionsLoading = !!token && sessionsQuery.isPending;
+  const hasMore = sessionsQuery.hasNextPage;
+  const loadingMore = sessionsQuery.isFetchingNextPage;
+  const loadMoreSessions = () => {
+    if (hasMore && !loadingMore) sessionsQuery.fetchNextPage();
+  };
+  /** Refreshes the sidebar (after a new message); pages already loaded are refetched. */
+  const loadSessions = () => queryClient.invalidateQueries({ queryKey: ["sessions", token, projectId] });
 
   useEffect(() => {
     async function checkHealth() {
@@ -108,6 +85,11 @@ const Dashboard: FC = () => {
       }
     }
     checkHealth();
+  }, []);
+
+  // The sidebar would cover the whole screen on a phone, so start with it closed there.
+  useEffect(() => {
+    if (window.innerWidth < 768) setIsSidebarOpen(false);
   }, []);
 
   useEffect(() => {
@@ -149,21 +131,14 @@ const Dashboard: FC = () => {
   /** Starts an empty conversation under a fresh session id. */
   const handleNewChat = () => {
     setSessionId(crypto.randomUUID());
-    setMessages([
-      {
-        id: Date.now().toString(),
-        sender: "assistant",
-        text: "Started a new conversation session. What technical question can I answer for you?",
-        timestamp: "Just now",
-      },
-    ]);
+    setMessages([]);
     setSelectedPassages(null);
   };
 
   /** Sends a question and streams the answer into a placeholder assistant message. Prompts for sign-in when there is no token. */
   const handleSendMessage = async (text: string) => {
     if (!token) {
-      setIsAuthOpen(true);
+      openAuth();
       return;
     }
 
@@ -199,12 +174,12 @@ const Dashboard: FC = () => {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ question: text, top_k: 3, sessionId }),
+        body: JSON.stringify({ question: text, projectId, top_k: 3, sessionId }),
       });
 
       if (!response.ok || !response.body) {
         if (response.status === 401) {
-          setIsAuthOpen(true);
+          openAuth();
           throw new Error("Authentication required or expired.");
         }
         throw new Error(`HTTP error ${response.status}`);
@@ -277,105 +252,58 @@ const Dashboard: FC = () => {
     }
   };
 
-  /** Deletes an indexed document after confirmation. */
-  const handleDeleteDocument = async (filename: string) => {
-    if (!token) {
-      setIsAuthOpen(true);
-      return;
-    }
-    if (!confirm(`Delete "${filename}" from knowledge base?`)) return;
-    try {
-      const res = await fetch(
-        `${API_BASE}/chat/documents/${encodeURIComponent(filename)}`,
-        {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      if (res.ok) {
-        setIndexedFiles((prev) => prev.filter((f) => f !== filename));
-      } else {
-        alert("Failed to delete document.");
-      }
-    } catch {
-      alert("Error contacting server to delete document.");
-    }
-  };
-
-  /** Asks the API to rebuild the vector index from the documents directory. */
-  const handleReindex = async () => {
-    if (!token) {
-      setIsAuthOpen(true);
-      return;
-    }
-    setIsIndexing(true);
-    try {
-      const res = await fetch(`${API_BASE}/chat/index`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        alert(`Indexing succeeded! ${data.indexed_chunks} chunks indexed into ChromaDB.`);
-      } else {
-        alert("Failed to trigger re-indexing.");
-      }
-    } catch {
-      alert("Error contacting server for indexing.");
-    } finally {
-      setIsIndexing(false);
-    }
-  };
-
   return (
-    <div className="flex flex-col h-screen bg-white dark:bg-gray-950 font-mono antialiased text-gray-900 dark:text-gray-100">
+    <div className="flex flex-col h-dvh bg-white dark:bg-gray-950 font-mono antialiased text-gray-900 dark:text-gray-100">
       <Header
-        health={health}
-        isIndexing={isIndexing}
-        isSidebarOpen={isSidebarOpen}
-        onToggleSidebar={() => setIsSidebarOpen((prev) => !prev)}
-        onReindex={handleReindex}
-        onOpenUpload={() => {
-          if (!token) {
-            setIsAuthOpen(true);
-          } else {
-            setIsUploadOpen(true);
-          }
-        }}
-        onOpenProfile={() => setIsProfileOpen(true)}
-        onOpenAuth={() => setIsAuthOpen(true)}
-      />
+        fluid
+        leading={
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setIsSidebarOpen((prev) => !prev)}
+            aria-label={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+            title={isSidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+          >
+            <Menu className="w-5 h-5" />
+          </Button>
+        }
+      >
+        <Link to={`/projects/${projectId}`} aria-label="Back to project" title="Back to project" className={cn(buttonVariants({ variant: "secondary", size: "sm" }), "max-md:size-9 max-md:px-0")}>
+          <ArrowLeft className="w-4 h-4" />
+          <span className="hidden md:inline">Project</span>
+        </Link>
+      </Header>
 
       <div className="flex flex-1 overflow-hidden p-2 gap-2 bg-gray-100/70 dark:bg-black">
         <AnimatePresence initial={false}>
           {isSidebarOpen && (
             <Sidebar
-              onSelectPrompt={(prompt) => handleSendMessage(prompt)}
               onNewChat={handleNewChat}
               sessions={sessions}
+              loading={sessionsLoading}
+              hasMore={hasMore}
+              loadingMore={loadingMore}
+              onLoadMore={loadMoreSessions}
               currentSessionId={sessionId}
               onSelectSession={handleSelectSession}
-              indexedFiles={indexedFiles}
-              onDeleteDocument={handleDeleteDocument}
             />
           )}
         </AnimatePresence>
 
         <main className="flex-1 flex flex-col rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 overflow-hidden shadow-sm">
-          <div className="flex-1 overflow-y-auto p-6 space-y-4">
-            {messages.map((message) => (
-              <ChatMessage
-                key={message.id}
-                message={message}
-                onViewPassages={(passages) => setSelectedPassages(passages)}
-              />
-            ))}
-            {isLoading && messages[messages.length - 1]?.text === "" && (
-              <div className="flex items-center gap-2 text-xs text-gray-400 italic animate-pulse">
-                <span>Generating grounded answer with source citations...</span>
-              </div>
-            )}
-            <div ref={messagesEndRef} />
+          {/* Messages live in their own inset container with its own scrollbar; the input sits below it. */}
+          <div className="flex-1 min-h-0 w-full px-3 sm:px-4 pt-3 sm:pt-4">
+            <div className="h-full overflow-y-auto rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 shadow-inner p-3 sm:p-4 space-y-3">
+              {messages.map((message) => (
+                <ChatMessage
+                  key={message.id}
+                  message={message}
+                  waiting={isLoading && message.id === messages[messages.length - 1]?.id && message.text === ""}
+                  onViewPassages={(passages) => setSelectedPassages(passages)}
+                />
+              ))}
+              <div ref={messagesEndRef} />
+            </div>
           </div>
 
           <ChatInput onSendMessage={handleSendMessage} isLoading={isLoading} />
@@ -389,23 +317,6 @@ const Dashboard: FC = () => {
         )}
       </div>
 
-      <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
-
-      <UploadModal
-        isOpen={isUploadOpen}
-        onClose={() => setIsUploadOpen(false)}
-        onSuccess={(filename, chunks) => {
-          setIndexedFiles((prev) =>
-            prev.includes(filename) ? prev : [...prev, filename]
-          );
-          alert(`Uploaded and indexed "${filename}" (${chunks} chunks).`);
-        }}
-      />
-
-      <ProfileModal
-        isOpen={isProfileOpen}
-        onClose={() => setIsProfileOpen(false)}
-      />
     </div>
   );
 };
