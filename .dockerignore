@@ -1,4 +1,11 @@
 .react-router
 build
 node_modules
-README.md
+README.md.git
+.env
+.env.*
+!.env.example
+.test-user.txt
+.agents
+Dockerfile
+.dockerignore
