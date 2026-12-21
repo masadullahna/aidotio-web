@@ -36,6 +36,11 @@ Open http://localhost:5173.
 | `npm run typecheck` | Generate route types and run `tsc` |
 | `npm test` | Runs the unit and component tests (Vitest, jsdom, Testing Library) |
 
+## Demo Video
+A 70 second run at 1920x1080: sign up, create a project, upload a document, ask a question, open the sources. Click the picture to play it.
+
+[![Demo video](docs/screenshots/18-answer.png)](docs/demo.mp4)
+
 ## Screenshots
 A full run with a 463-page PDF (*Eloquent JavaScript*): sign up, create a project, upload, ask, open the sources.
 
@@ -71,7 +76,7 @@ aidotio-web/
 │   ├── app.css                 Tailwind v4 theme
 │   ├── routes.ts, root.tsx
 ├── test/                       Vitest tests: API client, chat bubble, document row, upload button
-├── docs/screenshots/           pictures used in this README
+├── docs/                       demo.mp4 (demo video) and screenshots/ (pictures used in this README)
 ├── public/                     logos
 ├── .env.example
 └── react-router.config.ts, vite.config.ts, vitest.config.ts
