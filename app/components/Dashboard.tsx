@@ -188,6 +188,7 @@ const Dashboard: FC<{ projectId: string; initialSessionId?: string }> = ({ proje
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let accumulatedText = "";
+      let streamError: string | null = null;
       let citationsList: string[] = [];
       let passagesList: RetrievedPassage[] = [];
       let buffer = "";
@@ -215,6 +216,8 @@ const Dashboard: FC<{ projectId: string; initialSessionId?: string }> = ({ proje
               passagesList = parsed.retrieved_passages ?? [];
             } else if (parsed.type === "token") {
               accumulatedText += parsed.token;
+            } else if (parsed.type === "error") {
+              streamError = parsed.message ?? "The AI model did not answer.";
             }
 
             setMessages((prev) =>
@@ -233,6 +236,17 @@ const Dashboard: FC<{ projectId: string; initialSessionId?: string }> = ({ proje
             // A network chunk can end mid-event; skip the incomplete JSON.
           }
         }
+      }
+
+      // No text and no error event means the stream was cut (for example the model timed out): never leave an empty bubble.
+      if (!accumulatedText) {
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === assistantId
+              ? { ...msg, text: streamError ?? "No answer came back. Please try again." }
+              : msg
+          )
+        );
       }
 
       loadSessions();
