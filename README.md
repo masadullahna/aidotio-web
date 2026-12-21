@@ -35,13 +35,6 @@ Open http://localhost:5173.
 | `npm start` | Serve the production build |
 | `npm run typecheck` | Generate route types and run `tsc` |
 
-## Docker
-The web app is deployed on Vercel; this image is an alternative. `VITE_API_BASE_URL` is read at build time, so rebuild after changing it.
-```bash
-docker build -t aidotio-web .
-docker run -p 3000:3000 aidotio-web
-```
-
 ## Screenshots
 A full run with a 463-page PDF (*Eloquent JavaScript*): sign up, create a project, upload, ask, open the sources.
 
@@ -78,7 +71,7 @@ aidotio-web/
 │   ├── routes.ts, root.tsx
 ├── docs/screenshots/           pictures used in this README
 ├── public/                     logos
-├── Dockerfile, .dockerignore, .env.example
+├── .env.example
 └── react-router.config.ts, vite.config.ts
 ```
 - Routes: `/`, `/sign-in`, `/sign-up`, `/dashboard`, `/profile`, `/projects/new`, `/projects/:id`, `/projects/:id/documents`, `/projects/:id/chat`
