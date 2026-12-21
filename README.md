@@ -34,6 +34,7 @@ Open http://localhost:5173.
 | `npm run build` | Production build |
 | `npm start` | Serve the production build |
 | `npm run typecheck` | Generate route types and run `tsc` |
+| `npm test` | Runs the unit and component tests (Vitest, jsdom, Testing Library) |
 
 ## Screenshots
 A full run with a 463-page PDF (*Eloquent JavaScript*): sign up, create a project, upload, ask, open the sources.
@@ -69,9 +70,10 @@ aidotio-web/
 │   ├── types/                  shared TypeScript types
 │   ├── app.css                 Tailwind v4 theme
 │   ├── routes.ts, root.tsx
+├── test/                       Vitest tests: API client, chat bubble, document row, upload button
 ├── docs/screenshots/           pictures used in this README
 ├── public/                     logos
 ├── .env.example
-└── react-router.config.ts, vite.config.ts
+└── react-router.config.ts, vite.config.ts, vitest.config.ts
 ```
 - Routes: `/`, `/sign-in`, `/sign-up`, `/dashboard`, `/profile`, `/projects/new`, `/projects/:id`, `/projects/:id/documents`, `/projects/:id/chat`
