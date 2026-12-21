@@ -33,3 +33,6 @@ Open http://localhost:5173. Other commands: `npm run build`, `npm test`, `npm ru
 | Variable | What it is |
 | --- | --- |
 | `VITE_API_BASE_URL` | API address (default `http://localhost:3000/api/v1`) |
+
+## License
+MIT. See [LICENSE](LICENSE).
