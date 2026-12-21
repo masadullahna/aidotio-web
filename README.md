@@ -5,9 +5,11 @@ The web app for a document Q&A tool. Upload documents to a project, ask question
 It uses [`aidotio-api`](https://github.com/masadullahna/aidotio-api), which uses [`aidotio-ai`](https://github.com/masadullahna/aidotio-ai).
 
 ## Demo
-A 70 second video: sign up, create a project, upload a file, ask a question, open the sources. Click the picture to play it.
+A short run of the app, sped up 4x: sign up, create a project, upload a file, ask a question, open the sources.
 
-[![Demo video](docs/screenshots/18-answer.png)](docs/demo.mp4)
+![Demo](docs/demo.gif)
+
+[Download the full video](docs/demo.mp4) (70 seconds, 1920x1080).
 
 | Answer | Sources |
 | --- | --- |
